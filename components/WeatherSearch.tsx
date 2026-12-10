@@ -28,11 +28,6 @@ export default function WeatherSearch({
     const trimmed = query.trim()
     if (!trimmed) {
       abortRef.current?.abort()
-      setSuggestions([])
-      setLoading(false)
-      setSearchError(null)
-      setHasSearched(false)
-      setActiveIndex(-1)
       return
     }
 
@@ -64,6 +59,18 @@ export default function WeatherSearch({
       abortRef.current?.abort()
     }
   }, [query])
+
+  function handleQueryChange(value: string) {
+    setQuery(value)
+    if (!value.trim()) {
+      abortRef.current?.abort()
+      setSuggestions([])
+      setLoading(false)
+      setSearchError(null)
+      setHasSearched(false)
+      setActiveIndex(-1)
+    }
+  }
 
   function handlePick(loc: LocationItem) {
     onSelect(loc)
@@ -143,7 +150,7 @@ export default function WeatherSearch({
           <Input
             id="location-search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => handleQueryChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search city or place..."
             className="pl-9 pr-9"
@@ -155,11 +162,7 @@ export default function WeatherSearch({
           {query && (
             <button
               type="button"
-              onClick={() => {
-                setQuery("")
-                setSuggestions([])
-                setHasSearched(false)
-              }}
+              onClick={() => handleQueryChange("")}
               aria-label="Clear search"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >

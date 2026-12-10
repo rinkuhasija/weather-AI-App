@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { AlertCircle, RefreshCw } from "lucide-react"
 import WeatherSearch from "@/components/WeatherSearch"
 import WeatherSummary from "@/components/WeatherSummary"
@@ -18,7 +18,13 @@ import {
   type LocationItem,
 } from "@/utils/api"
 import { pickNearestHour } from "@/utils/formatter"
-import { loadFavorites, locationKey, saveFavorites } from "@/utils/storage"
+import {
+  getFavoritesSnapshot,
+  getServerFavoritesSnapshot,
+  locationKey,
+  saveFavorites,
+  subscribeFavorites,
+} from "@/utils/storage"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 
@@ -31,9 +37,14 @@ const DEFAULT_LOCATION: LocationItem = {
 }
 
 export default function Page() {
-  const [favorites, setFavorites] = useState<LocationItem[]>([])
+  const favorites = useSyncExternalStore(
+    subscribeFavorites,
+    getFavoritesSnapshot,
+    getServerFavoritesSnapshot
+  )
   const [lastRemoved, setLastRemoved] = useState<LocationItem | null>(null)
-  const [location, setLocation] = useState<LocationItem | null>(null)
+  const [selectedLocation, setSelectedLocation] = useState<LocationItem | null>(null)
+  const location = selectedLocation ?? favorites[0] ?? DEFAULT_LOCATION
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [time] = useState(() => new Date().toTimeString().slice(0, 5))
   const [hourly, setHourly] = useState<HourlyPoint[]>([])
@@ -43,13 +54,6 @@ export default function Page() {
   const [retryToken, setRetryToken] = useState(0)
 
   useEffect(() => {
-    const saved = loadFavorites()
-    setFavorites(saved)
-    setLocation(saved.length > 0 ? saved[0] : DEFAULT_LOCATION)
-  }, [])
-
-  useEffect(() => {
-    if (!location) return
     const controller = new AbortController()
 
     ;(async () => {
@@ -77,7 +81,7 @@ export default function Page() {
   }, [location, date, retryToken])
 
   const handleSelectLocation = useCallback((loc: LocationItem) => {
-    setLocation(loc)
+    setSelectedLocation(loc)
     setDate(new Date().toISOString().slice(0, 10))
   }, [])
 
@@ -97,7 +101,6 @@ export default function Page() {
     } else {
       setLastRemoved(null)
     }
-    setFavorites(updated)
     saveFavorites(updated)
   }
 
@@ -105,7 +108,6 @@ export default function Page() {
     const key = locationKey(loc)
     const updated = favorites.filter((f) => locationKey(f) !== key)
     setLastRemoved(loc)
-    setFavorites(updated)
     saveFavorites(updated)
   }
 
@@ -114,7 +116,6 @@ export default function Page() {
     const key = locationKey(lastRemoved)
     const exists = favorites.some((f) => locationKey(f) === key)
     const updated = exists ? favorites : [...favorites, lastRemoved]
-    setFavorites(updated)
     saveFavorites(updated)
     setLastRemoved(null)
   }
